@@ -1,0 +1,64 @@
+# =============================================================
+#  Pipeline CI/CD — Agenda SaaS
+#  CI: en cada push y Pull Request, GitHub prueba el código.
+#  CD: si las pruebas pasan y el cambio está en main,
+#      tu máquina Ubuntu (runner self-hosted) construye la
+#      imagen Docker y reemplaza el contenedor en línea.
+# =============================================================
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # ---------- CI: corre en un servidor de GitHub ----------
+  pruebas:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar estilo (ESLint)
+        run: npm run lint
+
+      - name: Correr pruebas (Jest)
+        run: npm test
+
+  # ---------- CD: corre en TU Ubuntu ----------
+  desplegar:
+    needs: pruebas                       # solo si las pruebas pasaron
+    if: github.event_name == 'push'      # solo en push a main, nunca en PR
+    runs-on: self-hosted
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Construir imagen Docker
+        run: docker build --build-arg APP_VERSION=${GITHUB_SHA::7} -t agenda-saas:${GITHUB_SHA::7} .
+
+      - name: Reemplazar el contenedor
+        run: |
+          docker rm -f agenda-saas || true
+          docker run -d --name agenda-saas -p 8090:3000 --restart unless-stopped agenda-saas:${GITHUB_SHA::7}
+
+      - name: Verificar que la app responde
+        run: |
+          for i in $(seq 1 15); do
+            curl -fs http://localhost:8090/health && echo && echo "Desplegado" && exit 0
+            sleep 2
+          done
+          docker logs agenda-saas
+          exit 1
