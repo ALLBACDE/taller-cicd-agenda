@@ -43,8 +43,8 @@ function createApp({ db = createDb(), staticDir } = {}) {
 
   router.get('/', (req, res) => {
     const rows = db
-      .prepare('SELECT id, name, email, phone FROM contacts ORDER BY name')
-      .all();
+      .prepare('SELECT id, name, email, phone FROM contacts WHERE tenant_id = ? ORDER BY name')
+      .all(req.tenantId);
     res.json(rows);
   });
 
