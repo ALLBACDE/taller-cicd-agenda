@@ -51,7 +51,7 @@ export default function App() {
   return (
     <main className="wrap">
       <header>
-        <h1>Agenda SaaS</h1>
+        <h1>Agenda SaaS 🚀 Taller CI/CD</h1>
         <label>
           Tenant:&nbsp;
           <select value={tenant} onChange={(e) => setTenant(e.target.value)}>
